@@ -2,13 +2,13 @@ import torch
 import random
 
 class NQueenSolution:
-    def __init__(self, n, population_size, max_generations, max_stagnant, mutation_rate, device='cuda'):
-        self.n = n
+    def __init__(self, N, population_size, max_generations, max_stagnant, mutation_rate, device='cuda'):
+        self.n = N
         self.population_size = population_size
         self.max_generations = max_generations
         self.max_stagnant = max_stagnant
         self.mutation_rate = mutation_rate
-        self.max_fitness = n * (n - 1) // 2
+        self.max_fitness = N * (N - 1) // 2
         self.solutions = set()
         self.stagnant_generations = 0
         self.generation = 0

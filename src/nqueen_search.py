@@ -1,13 +1,13 @@
 import torch
 
 class NQueenSearch:
-    def __init__(self, n, population_size, max_generations, max_stagnant, mutation_rate, device="cuda"):
-        self.n = n
+    def __init__(self, N, population_size, max_generations, max_stagnant, mutation_rate, device="cuda"):
+        self.n = N
         self.population_size = population_size
         self.max_generations = max_generations
         self.max_stagnant = max_stagnant
         self.mutation_rate = mutation_rate
-        self.max_fitness = n * (n - 1) // 2
+        self.max_fitness = N * (N - 1) // 2
         self.solution_found = False
         self.intermediate_steps = []
         self.device = torch.device(device if torch.cuda.is_available() else "cpu")
