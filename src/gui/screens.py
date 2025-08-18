@@ -34,16 +34,22 @@ def run_static_mode(win, clock, current_params, fonts):
         sidebar_x = WINDOW_WIDTH - SIDEBAR_WIDTH + 15
         win.blit(fonts["large"].render("Static Mode", True, COLORS['accent']), (sidebar_x, 20))
 
-        draw_info_card(win, sidebar_x, 60, SIDEBAR_WIDTH - 30, 80, "Solution Info", [
+        # Get known solution counts for reference
+        known_counts = {4: 2, 6: 4, 8: 92, 10: 724, 12: 14200}
+        expected = known_counts.get(current_params['N'], '?')
+        
+        draw_info_card(win, sidebar_x, 60, SIDEBAR_WIDTH - 30, 100, "Solution Info", [
             f"Solution {index + 1} of {len(solutions)}",
-            f"Board Size: {current_params['N']}x{current_params['N']}",
-            f"Total: {len(solutions)}"
+            f"Board: {current_params['N']}x{current_params['N']}",
+            f"Found: {len(solutions)} solutions",
+            f"Expected: {expected} total",
+            f"GA Coverage: {len(solutions)}/{expected}" if isinstance(expected, int) else f"Coverage: {len(solutions)}/?"
         ])
 
-        btn_prev = pygame.Rect(sidebar_x, 160, 110, 35)
-        btn_next = pygame.Rect(sidebar_x + 120, 160, 110, 35)
-        btn_export = pygame.Rect(sidebar_x, 210, SIDEBAR_WIDTH - 30, 35)
-        btn_back = pygame.Rect(sidebar_x, 260, SIDEBAR_WIDTH - 30, 35)
+        btn_prev = pygame.Rect(sidebar_x, 180, 110, 35)
+        btn_next = pygame.Rect(sidebar_x + 120, 180, 110, 35)
+        btn_export = pygame.Rect(sidebar_x, 230, SIDEBAR_WIDTH - 30, 35)
+        btn_back = pygame.Rect(sidebar_x, 280, SIDEBAR_WIDTH - 30, 35)
 
         mouse = pygame.mouse.get_pos()
         draw_modern_button(win, btn_prev, "Previous", btn_prev.collidepoint(mouse), False, index == 0)
@@ -51,7 +57,7 @@ def run_static_mode(win, clock, current_params, fonts):
         draw_modern_button(win, btn_export, "Export JSON", btn_export.collidepoint(mouse))
         draw_modern_button(win, btn_back, "Back to Menu", btn_back.collidepoint(mouse))
 
-        show_notification(win, fonts, notification, notif_timer, 320)
+        show_notification(win, fonts, notification, notif_timer, 340)
         pygame.display.flip()
 
         for event in pygame.event.get():

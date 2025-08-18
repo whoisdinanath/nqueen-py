@@ -2,7 +2,7 @@
 
 # Default Genetic Algorithm Parameters
 DEFAULT_PARAMS = {
-    "N": 20,
+    "N": 8,
     "max_generations": 10000,
     "max_stagnant": 500,
     "population_size": 1000,

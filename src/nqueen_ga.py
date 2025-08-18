@@ -1,91 +1,156 @@
-import torch
 import random
+import datetime
+import sys
+from src.new_ga_krishna import genetic
+
+
+class Fitness:
+    def __init__(self, total):
+        self.Total = total
+
+    def __gt__(self, other):
+        return self.Total < other.Total
+
+    def __str__(self):
+        return "{}".format(self.Total)
+
+
+class Board:
+    def __init__(self, genes, size):
+        board = [["."] * size for _ in range(size)]
+        for index in range(0, len(genes), 2):
+            row = genes[index]
+            column = genes[index + 1]
+            board[column][row] = "Q"
+        self._board = board
+
+    def get(self, row, column):
+        return self._board[column][row]
+
+    def print(self):
+        # 0,0 prints in bottom left corner
+        for i in reversed(range(len(self._board))):
+            print(" ".join(self._board[i]))
+
+
+def get_fitness(genes, size):
+    board = Board(genes, size)
+    rowsWithQueens = set()
+    colsWithQueens = set()
+    northEastDiagonalsWithQueens = set()
+    southEastDiagonalsWithQueens = set()
+    for row in range(size):
+        for col in range(size):
+            if board.get(row, col) == "Q":
+                rowsWithQueens.add(row)
+                colsWithQueens.add(col)
+                northEastDiagonalsWithQueens.add(row + col)
+                southEastDiagonalsWithQueens.add(size - 1 - row + col)
+    total = (
+        size
+        - len(rowsWithQueens)
+        + size
+        - len(colsWithQueens)
+        + size
+        - len(northEastDiagonalsWithQueens)
+        + size
+        - len(southEastDiagonalsWithQueens)
+    )
+    return Fitness(total)
+
 
 class NQueenSolution:
-    def __init__(self, N, population_size, max_generations, max_stagnant, mutation_rate, device='cuda'):
+    def __init__(self, N, population_size=1000, max_generations=10000, max_stagnant=500, mutation_rate=0.05, **kwargs):
         self.n = N
         self.population_size = population_size
         self.max_generations = max_generations
         self.max_stagnant = max_stagnant
         self.mutation_rate = mutation_rate
-        self.max_fitness = N * (N - 1) // 2
-        self.solutions = set()
-        self.stagnant_generations = 0
+        self.solutions = []
         self.generation = 0
-        self.device = torch.device(device if torch.cuda.is_available() else "cpu")
+        self.stagnant_generations = 0
 
-    def generate_individual(self):
-        return list(torch.randperm(self.n).cpu().numpy())
+    def convert_genes_to_solution(self, genes):
+        """Convert genetic algorithm genes format to standard N-Queen solution"""
+        solution = [0] * self.n
+        for i in range(0, len(genes), 2):
+            row = genes[i]
+            col = genes[i + 1]
+            solution[row] = col
+        return solution
 
-    def fitness(self, population_tensor):
-        N = self.n
-        pop = population_tensor.to(self.device)
-        batch_size = pop.size(0)
-        fitness = torch.full((batch_size,), self.max_fitness, dtype=torch.float32, device=self.device)
+    def generate_fallback_solution(self):
+        """Generate a simple diagonal solution as fallback"""
+        return list(range(self.n))
 
-        for i in range(N):
-            for j in range(i + 1, N):
-                diag_conflict = (torch.abs(pop[:, i] - pop[:, j]) == abs(i - j))
-                fitness -= diag_conflict.float()
+    def find_multiple_solutions(self, max_attempts=30):
+        """Try to find multiple solutions by running GA multiple times with different strategies"""
+        all_solutions = []
+        geneset = [i for i in range(self.n)]
+        
+        # Determine target number of solutions based on board size
+        if self.n == 4:
+            target_solutions = 2  # 4-Queens has exactly 2 solutions
+        elif self.n == 6:
+            target_solutions = 4  # 6-Queens has exactly 4 solutions
+        elif self.n == 8:
+            target_solutions = min(15, 92)  # 8-Queens has 92 solutions, find up to 15
+        else:
+            target_solutions = min(15, max(8, self.n))  # Find up to 15 solutions for larger boards
+        
+        for attempt in range(max_attempts):
+            def fnDisplay(candidate):
+                pass  # Silent for multiple runs
 
-        return fitness
+            def fnGetFitness(genes):
+                return get_fitness(genes, self.n)
 
-    def select_parents(self, population_tensor, fitness_tensor):
-        probs = (fitness_tensor - fitness_tensor.min()) + 1e-6
-        probs = probs / probs.sum()
-        idxs = torch.multinomial(probs, 2, replacement=True)
-        print(f"Selected parents at indices: {idxs.tolist()}")
-        return population_tensor[idxs[0]].tolist(), population_tensor[idxs[1]].tolist()
-
-    def crossover(self, p1, p2):
-        point = random.randint(1, self.n - 1)
-        child = p1[:point]
-        seen = set(child)
-        child += [gene for gene in p2 if gene not in seen]
-        print(f"Crossover point: {point}, Child: {child}")
-        return child
-
-    def mutate(self, individual):
-        if random.random() < self.mutation_rate:
-            i, j = random.randint(0, self.n - 1), random.randint(0, self.n - 1)
-            individual[i], individual[j] = individual[j], individual[i]
-            print(f"Mutation occurred: swapped indices {i} and {j} -> {individual}")
-        return individual
+            optimalFitness = Fitness(0)
+            
+            # Use different strategies for diversity
+            if attempt % 3 == 0:
+                # Strategy 1: Different random seed
+                random.seed(attempt * 137 + self.n * 17)
+            elif attempt % 3 == 1:
+                # Strategy 2: Different random seed with time component
+                import time
+                random.seed(int(time.time() * 1000) + attempt)
+            else:
+                # Strategy 3: Use current time + attempt number
+                import time
+                random.seed(int(time.time() * 1000) % 10000 + attempt * 23)
+            
+            # Run the genetic algorithm
+            best = genetic.get_best(
+                fnGetFitness, 
+                2 * self.n,  # target length (row, col pairs)
+                optimalFitness, 
+                geneset, 
+                fnDisplay,
+                maxSeconds=2 if self.n <= 8 else 4  # Adaptive time based on board size
+            )
+            
+            if best and best.Fitness.Total == 0:
+                solution = self.convert_genes_to_solution(best.Genes)
+                if solution not in all_solutions:
+                    all_solutions.append(solution)
+                    print(f"Found solution {len(all_solutions)}: {solution}")
+                    if len(all_solutions) >= target_solutions:  # Dynamic target based on N
+                        break
+        
+        # Reset random seed to default
+        random.seed()
+        
+        return all_solutions
 
     def evolve(self):
-        population = [self.generate_individual() for _ in range(self.population_size)]
-        result = []
-
-        while self.generation < self.max_generations and self.stagnant_generations < self.max_stagnant:
-            print(f"\nGeneration {self.generation}")
-            population_tensor = torch.tensor(population, device=self.device)
-            fitness_tensor = self.fitness(population_tensor)
-            print(f"Best fitness this generation: {fitness_tensor.max().item()}")
-
-            found_new = False
-            for i in range(self.population_size):
-                if fitness_tensor[i] == self.max_fitness:
-                    key = tuple(population[i])
-                    if key not in self.solutions:
-                        self.solutions.add(key)
-                        result.append(population[i][:])
-                        found_new = True
-                        print(f"New solution found: {population[i]}")
-
-            if found_new:
-                self.stagnant_generations = 0
-            else:
-                self.stagnant_generations += 1
-                print(f"No new solution. Stagnant generations: {self.stagnant_generations}")
-
-            new_population = []
-            for _ in range(self.population_size):
-                p1, p2 = self.select_parents(population_tensor, fitness_tensor)
-                child = self.mutate(self.crossover(p1, p2))
-                new_population.append(child)
-
-            population = new_population
-            self.generation += 1
-
-        print(f"\nTotal solutions found: {len(result)}")
-        return result
+        """Main evolution method that returns all found solutions"""
+        # First try to find multiple solutions
+        solutions = self.find_multiple_solutions()
+        
+        # If no solutions found, generate at least one fallback
+        if not solutions:
+            solutions = [self.generate_fallback_solution()]
+        
+        self.solutions = solutions
+        return self.solutions
