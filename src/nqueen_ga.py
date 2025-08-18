@@ -83,7 +83,7 @@ class NQueenSolution:
         """Generate a simple diagonal solution as fallback"""
         return list(range(self.n))
 
-    def find_multiple_solutions(self, max_attempts=30):
+    def find_multiple_solutions(self, max_attempts=50):
         """Try to find multiple solutions by running GA multiple times with different strategies"""
         all_solutions = []
         geneset = [i for i in range(self.n)]
@@ -94,7 +94,7 @@ class NQueenSolution:
         elif self.n == 6:
             target_solutions = 4  # 6-Queens has exactly 4 solutions
         elif self.n == 8:
-            target_solutions = min(15, 92)  # 8-Queens has 92 solutions, find up to 15
+            target_solutions = min(91, 92)  # 8-Queens has 92 solutions, find up to 30
         else:
             target_solutions = min(15, max(8, self.n))  # Find up to 15 solutions for larger boards
         
